@@ -1,0 +1,16 @@
+{
+  "peers": [
+    {
+      "name": "A",
+      "weight": 2
+    },
+    {
+      "name": "B",
+      "weight": 3
+    },
+    {
+      "name": "C",
+      "weight": 4
+    }
+  ]
+}

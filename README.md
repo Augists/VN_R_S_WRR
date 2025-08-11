@@ -1,12 +1,12 @@
 # Random Smooth Weighted Round Robin (RSWRR)
 
-随机平滑加权轮询
+Random Smooth Weighted Round Robin
 
-在 Nginx 提出的 Smooth Weighted Round Robin (SWRR) 算法里，会面临初始时的羊群效应，指对于集群部署的场景下，集群内的多个单机和单机内的多个 WORKER 会做出相同的调度选择
+In the Smooth Weighted Round Robin (SWRR) algorithm proposed by Nginx, there will be an initial herding effect, which means that in cluster deployment scenarios, multiple stand-alone machines within the cluster and multiple WORKERs within stand-alone machines will make the same scheduling choices.
 
-所以我想在当前 SWRR 能打乱连续相同的调度的基础上，引入一定的随机性，从而破坏 SWRR 算法本身因无法感知其他人的调度决策的问题
+So I want to introduce a certain randomness on the basis of the current SWRR to break the continuity of the same scheduling, thereby destroying the SWRR algorithm's problem of being unable to perceive other people's scheduling decisions.
 
-并且如果需要以 O(1) 的时间查找调度结果，只需要替换 VNSWRR 算法中的调度顺序表计算部分
+And if you need to find the scheduling result with O(1) time, you only need to replace the scheduling sequence table calculation part in the VNSWRR algorithm.
 
 ## Nginx - SWRR
 
@@ -34,9 +34,9 @@ best->current_weight -= total;
 return best;
 ```
 
-这个是 Nginx 实现 SWRR 调度的源码部分。它每一轮去更新 RS 的当前权重，并判断出当前权重最大的节点，在最后 best 减去总权重
+This is the source code part of Nginx's SWRR scheduling implementation. It updates the current weight of RS in each round, and determines the node with the largest current weight, and finally subtracts the total weight from best.
 
-注意到 {9-13} 部分的处理比较特殊。一个是它会每一次大循环遍历都累加出总权重，另一个是它的定义权重是会变化的
+Note that the processing of {9-13} is relatively special. One is that it will accumulate the total weight every large loop traversal, and the other is that its defined weight will change.
 
 ```c
 total += peer->effective_weight;
@@ -46,24 +46,24 @@ if (peer->effective_weight < peer->weight) {
 }
 ```
 
-* `peer->weight`: 用户配置定义的权重
-* `peer->effective_weight`: 动态的有效权重，初始化为 weight。当和 RS 通信发生错误时减小，后续逐步恢复
+* `peer->weight`: User-configured weight
+* `peer->effective_weight`: Dynamic effective weight, initialized to weight. When communication with RS fails, it decreases, and then gradually recovers
 
-这里 `peer->weight` 是，`effective_weight` 其实也是，但是是一个动态变化的有效权重值，初始化为 `weight`。在 Nginx 的设计里，当发生通信错误时就会减小，来降低继续向这个节点转发的可能，然后逐步的恢复
+Here `peer->weight` is, `effective_weight` is actually also, but it is a dynamically changing effective weight value, initialized to `weight`. In Nginx's design, when communication errors occur, it will decrease to reduce the possibility of continuing to forward to this node, and then gradually recover.
 
-> 参考 `ngx_http_upstream_init_round_robin` 初始化中的赋值，都会有 `peer.weight = peer.effective_weight = server.weight`
+> Refer to `ngx_http_upstream_init_round_robin` initialization assignment, which will have `peer.weight = peer.effective_weight = server.weight`
 
-## 「扩展思考」 - RSWRR
+## "Extended Thinking" - RSWRR
 
-在系统初始时，通过将所有 `effective_weight` 初始化为 1 来解决 SWRR 的羊群效应并放大随机效果
+At system initialization, the herding effect of SWRR is solved and the random effect is amplified by initializing all `effective_weight` to 1.
 
-关于随机因子的引入，提供两种思路。他们在随机性问题上是等价的，区别在于实现随机的开销分配：
-1. 选 best 时可以添加随机数判断 `peer->current_weight == best->current_weight` 时是否要替换 `best = peer`，此时随机开销是在每一次调度时计算下一个随机数并判断
-2. 打乱可选的 RS 顺序，使在面对相同的当前权重 RS 时的选择因 RS 顺序随机而随机，此时随机开销是在调度器准备阶段整理 RS 存储，可以用 Fisher-Yates 等方式 O(N) 的打乱顺序
+Regarding the introduction of random factors, two ideas are provided. They are equivalent in terms of randomness issues, and the difference lies in the distribution of random overhead:
+1. When selecting best, you can add a random number judgment. When `peer->current_weight == best->current_weight`, whether to replace `best = peer`. At this time, the random overhead is to calculate the next random number and judge it at each scheduling.
+2. Disrupt the order of optional RS to make the selection random due to the random RS order when facing the same current weight RS. At this time, the random overhead is to organize RS storage in the scheduler preparation stage, which can be disrupted in O(N) order with Fisher-Yates and other methods.
 
 ## RandomThresholdRSWRR - Start from 1 & Random Choice
 
-这里以随机数的阈值判断来引入随机因子
+Here, random factors are introduced through random number threshold judgment.
 
 ```c [weight start from 1 & random choice] {all|1-2|3,14|all}
 peer.weight = server.weight;
@@ -88,19 +88,19 @@ best->current_weight -= total;
 return best;
 ```
 
-{1-2} 我们将 `effective_weight` 初始化为 1，`weight` 初始化为定义值
+{1-2} We initialize `effective_weight` to 1 and `weight` to the defined value.
 
-{3, 14} 然后引入随机数来判断，当比较的两个 RS 当前权重相等时，只有随机结果超过阈值才会更新 best，从而打乱调度顺序
+{3, 14} Then introduce random numbers to judge that when the current weights of the two RS being compared are equal, best will only be updated when the random result exceeds the threshold, thereby disrupting the scheduling order.
 
-其他部分仿照 Nginx，逐步更新 `effective_weight` 和更新 best 的当前权重值
+Other parts follow Nginx, gradually updating `effective_weight` and updating the current weight value of best.
 
-最终的调度顺序表会分为两部分：
-* 总权重增长 Step
-* 总权重稳定 Step
+The final scheduling sequence table will be divided into two parts:
+* Total weight growth Step
+* Total weight stable Step
 
-我们以三台服务器为例，他们的配置权重分别为 2, 3, 4
+We take three servers as an example, and their configured weights are 2, 3, and 4 respectively.
 
-这里 [`current_weight`] 表示它因当前权重最大被选中 或 有多个最大，但在随机选择中被选中；(`total_weight`) 表示当前轮次累加得到的总权重值。选择时我们先不考虑随机因素
+Here [`current_weight`] indicates that it is selected because it has the largest current weight or there are multiple maximums, but it is selected in the random selection; (`total_weight`) indicates the total weight value accumulated in the current round. We don't consider random factors when selecting.
 
 | Server | eff | cur | eff | cur | cur | eff | cur | cur | eff | cur | cur |
 |--------|-----|-----|-----|-----|-----|-----|-----|-----|-----|-----|-----|
@@ -109,9 +109,9 @@ return best;
 | C(4)   | 1   | 1   | 2   | 1   | 3   | 3   | 3   | [6] | 4   | -2  | 2   |
 | total  |     | (3) |     |     | (6) |     |     | (8) |     |     | (9) |
 
-在总权重增长到用户配置定义的总权重过程中，调度选择为 A-B-C
+During the process of increasing the total weight to the total weight defined by the user configuration, the scheduling selection is A-B-C.
 
-可以看到，在权重增长的过程中，可以很有效的打乱和均分初期的调度结果。因所有 RS 的初始权重相同，使得在运行初期可以在所有 RS 中进行随机
+It can be seen that in the process of weight growth, the initial scheduling results can be effectively disrupted and evenly distributed. Because all RS have the same initial weight, all RS can be randomly selected during the initial operation.
 
 | Server |     |    |     |    |      |    |     |    |     |    |     |    |     |    |     |    |     |    |     |
 |--------|-----|----|-----|----|------|----|-----|----|-----|----|-----|----|-----|----|-----|----|-----|----|-----|
@@ -119,14 +119,18 @@ return best;
 | B(3)   | 3   | 3  | [6] | -3 | 0    | 0  | 3   | 3  | [6] | -3 | 0   | 0  | 3   | 3  | [6] | -3 | 0   | 0  | 3   |
 | C(4)   | 2   | 2  | 6   | 6  | [10] | 1  | [5] | -4 | 0   | 0  | 4   | 4  | [8] | -1 | 3   | 3  | [7] | -2 | 2   |
 
-当权重增长到配置权重后，就可以像正常的SWRR一样的运行了。调度选择为 A-B-C-C-B-A-C-B-C
+When the weight increases to the configured weight, it can run like normal SWRR. The scheduling selection is A-B-C-C-B-A-C-B-C.
 
-最终完整的调度顺序也是比较理想的
+The final complete scheduling sequence is also quite ideal.
 
-这个SWRR方案的好处是实现逻辑简单、解决了集群内统一调度的问题，但是这没有实现VNSWRR的预计算的O(1)调度
+The advantage of this SWRR scheme is that the implementation logic is simple and solves the problem of unified scheduling within the cluster, but this does not achieve the pre-calculated O(1) scheduling of VNSWRR.
 
 ## RandomSequenceRSWRR - Shuffle Peers
 
-另一种实现随机性的方式是通过在每次调度前打乱服务器节点的顺序。这种方式在调度前打乱节点顺序，使得在权重相等时的选择变得随机。
+Another way to achieve randomness is to disrupt the order of server nodes before each scheduling. This method disrupts the node order before scheduling, making the selection random when the weights are equal.
 
-这种方式的优势在于随机性计算只在调度前进行一次，而不是在每次比较时进行，可以减少随机数生成的开销。
+The advantage of this approach is that the random calculation is performed only once before scheduling, rather than at each comparison, which can reduce the overhead of random number generation.
+
+> When we consider the pre-calculation method of VNSWRR to achieve O(1) time scheduling, referring to the way random factors are introduced in VNSWRR, the shuffle order scheme is more reasonable because it can enter the same scheduling sequence cycle after running to a stable state, avoiding the need to recalculate the scheduling sequence table due to continuous attempts to judge the threshold with random numbers.
+
+> Considering the problem of VNSWRR pre-calculation overhead, a step-by-step calculation method may be introduced. In order to reduce the total step length of the first step, `effective_weight` can be initialized to the minimum weight instead. This reduces the step length of the first step from `max_weight - 1` to `max_weight - min_weight`, and since the `effective_weight` is the same at the beginning, the same goal of introducing randomness can be achieved.

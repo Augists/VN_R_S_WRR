@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"slices"
 	"strings"
 
 	"wrr/peer"
@@ -11,7 +12,7 @@ import (
 	"wrr/vnswrr"
 )
 
-// calculateWeight 计算所有服务器节点的权重和最大权重和最小权重
+// calculateWeight calculates the total weight, maximum weight and minimum weight of all server nodes
 func calculateWeight(peers []*peer.Peer) (int, int, int) {
 	total := 0
 	max := 0
@@ -28,17 +29,12 @@ func calculateWeight(peers []*peer.Peer) (int, int, int) {
 	return total, max, min
 }
 
-// contains 检查字符串切片是否包含指定的字符串
+// contains checks if a string slice contains a specified string
 func contains(slice []string, item string) bool {
-	for _, s := range slice {
-		if s == item {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(slice, item)
 }
 
-// clonePeers 创建Peer数组的深拷贝
+// clonePeers creates a deep copy of the Peer array
 func clonePeers(peers []*peer.Peer) []*peer.Peer {
 	clone := make([]*peer.Peer, len(peers))
 	for i, p := range peers {
@@ -60,7 +56,7 @@ func clonePeers(peers []*peer.Peer) []*peer.Peer {
 }
 
 func main() {
-	// 定义命令行参数
+	// Define command line arguments
 	configFile := flag.String("config", "conf/config.json", "Path to the configuration file")
 	algorithms := flag.String("algorithms", "all", "Comma-separated list of algorithms to run:\n"+
 		"all - run all algorithms\n"+
@@ -75,116 +71,116 @@ func main() {
 		"rswrr-like - all RSWRR-based algorithms (rswrr-threshold + rswrr-shuffle + vnswrr-rswrr)")
 	flag.Parse()
 
-	// 解析算法参数
+	// Parse algorithm arguments
 	algoList := strings.Split(*algorithms, ",")
 	runAll := contains(algoList, "all")
 
-	// 基础算法
+	// Base algorithms
 	runSWRR := runAll || contains(algoList, "swrr") || contains(algoList, "swrr-like")
 	runRSWRRThreshold := runAll || contains(algoList, "rswrr-threshold") || contains(algoList, "rswrr-all") || contains(algoList, "rswrr-like")
 	runRSWRRShuffle := runAll || contains(algoList, "rswrr-shuffle") || contains(algoList, "rswrr-all") || contains(algoList, "rswrr-like")
 
-	// VNSWRR算法
+	// VNSWRR algorithms
 	runVNSWRRSWRR := runAll || contains(algoList, "vnswrr-swrr") || contains(algoList, "vnswrr-all") || contains(algoList, "swrr-like")
 	runVNRSWRR := runAll || contains(algoList, "vnswrr-rswrr") || contains(algoList, "vnswrr-all") || contains(algoList, "rswrr-like")
 
-	// 从配置文件加载服务器节点
+	// Load server nodes from configuration file
 	peers, err := peer.LoadPeersFromConfig(*configFile)
 	if err != nil {
 		fmt.Printf("Failed to load peers from config: %v\n", err)
 		return
 	}
 
-	// 计算总权重、最大权重和最小权重
+	// Calculate total weight, maximum weight and minimum weight
 	totalWeight, maxWeight, minWeight := calculateWeight(peers)
 
-	// 根据算法类型计算测试轮次
-	swrrTestRounds := totalWeight                                       // SWRR算法测试轮次
-	rswrrThresholdTestRounds := (maxWeight - minWeight) + 2*totalWeight // RSWRR阈值算法测试轮次
-	rswrrShuffleTestRounds := (maxWeight - minWeight) + totalWeight     // RSWRR乱序算法测试轮次
-	vnswrrTestRounds := totalWeight                                     // VNSWRR算法测试轮次
-	// VNRSWRR使用与RSWRR乱序算法相同的测试轮次
-	vnswrrRswrrTestRounds := (maxWeight - minWeight) + totalWeight // VNRSWRR算法测试轮次
+	// Calculate test rounds based on algorithm type
+	swrrTestRounds := totalWeight                                       // SWRR algorithm test rounds
+	rswrrThresholdTestRounds := (maxWeight - minWeight) + 2*totalWeight // RSWRR threshold algorithm test rounds
+	rswrrShuffleTestRounds := (maxWeight - minWeight) + totalWeight     // RSWRR shuffle algorithm test rounds
+	vnswrrTestRounds := totalWeight                                     // VNSWRR algorithm test rounds
+	// VNRSWRR uses the same test rounds as RSWRR shuffle algorithm
+	vnswrrRswrrTestRounds := (maxWeight - minWeight) + totalWeight // VNRSWRR algorithm test rounds
 
-	fmt.Printf("测试环境：从%s加载服务器节点\n", *configFile)
-	fmt.Printf("总权重为%d，最大权重为%d，最小权重为%d\n", totalWeight, maxWeight, minWeight)
-	fmt.Printf("运行算法: %s\n", *algorithms)
+	fmt.Printf("Testing environment: Load server nodes from %s\n", *configFile)
+	fmt.Printf("Total weight: %d, Max weight: %d, Min weight: %d\n", totalWeight, maxWeight, minWeight)
+	fmt.Printf("Running algorithms: %s\n", *algorithms)
 	fmt.Println()
 
-	// 初始化算法实例（为每个算法创建独立的Peer副本）
+	// Initialize algorithm instances (create independent Peer copies for each algorithm)
 	var swrrAlg *swrr.SWRR
 	var rswrrThresholdAlg *rswrr.RSWRR
 	var rswrrShuffleAlg *rswrr.RSWRR
 	var vnswrrSWRRAlg *vnswrr.VNSWRR
 	var vnswrrRSWRRAlg *vnswrr.VNRSWRR
 
-	// 测试SWRR算法
+	// Test SWRR algorithm
 	if runSWRR {
-		fmt.Println("1. SWRR算法 (Nginx标准实现):")
+		fmt.Println("1. SWRR Algorithm (Nginx standard implementation):")
 		swrrPeers := clonePeers(peers)
 		swrrAlg = swrr.New(swrrPeers)
 		swrrResult := swrrAlg.RunSchedule(swrrTestRounds)
-		fmt.Printf("调度序列: %s\n", strings.Join(swrrResult, " -> "))
+		fmt.Printf("Scheduling sequence: %s\n", strings.Join(swrrResult, " -> "))
 		fmt.Println()
 	}
 
-	// 测试基于随机阈值的RSWRR算法
+	// Test RSWRR algorithm based on random threshold
 	if runRSWRRThreshold {
-		fmt.Println("2. RSWRR算法 (基于随机阈值):")
+		fmt.Println("2. RSWRR Algorithm (based on random threshold):")
 		rswrrThresholdPeers := clonePeers(peers)
 		rswrrThresholdAlg = rswrr.New(rswrrThresholdPeers, rswrr.RandomThresholdAlgorithm)
 		rswrrThresholdResult := rswrrThresholdAlg.RunSchedule(rswrrThresholdTestRounds, rswrr.RandomThresholdAlgorithm)
-		// 在初始化阶段和稳定阶段之间添加分隔符
+		// Add separator between initialization phase and stable phase
 		if len(rswrrThresholdResult) > maxWeight-minWeight {
 			phase1 := rswrrThresholdResult[:maxWeight-minWeight]
 			phase2 := rswrrThresholdResult[maxWeight-minWeight:]
-			fmt.Printf("调度序列: %s | %s\n", strings.Join(phase1, " -> "), strings.Join(phase2, " -> "))
+			fmt.Printf("Scheduling sequence: %s | %s\n", strings.Join(phase1, " -> "), strings.Join(phase2, " -> "))
 		} else {
-			fmt.Printf("调度序列: %s\n", strings.Join(rswrrThresholdResult, " -> "))
+			fmt.Printf("Scheduling sequence: %s\n", strings.Join(rswrrThresholdResult, " -> "))
 		}
 		fmt.Println()
 	}
 
-	// 测试基于随机顺序的RSWRR算法
+	// Test RSWRR algorithm based on random sequence
 	if runRSWRRShuffle {
-		fmt.Println("3. RSWRR算法 (基于随机顺序):")
+		fmt.Println("3. RSWRR Algorithm (based on random sequence):")
 		rswrrShufflePeers := clonePeers(peers)
 		rswrrShuffleAlg = rswrr.New(rswrrShufflePeers, rswrr.RandomSequenceAlgorithm)
 		rswrrShuffleResult := rswrrShuffleAlg.RunSchedule(rswrrShuffleTestRounds, rswrr.RandomSequenceAlgorithm)
-		// 在初始化阶段和稳定阶段之间添加分隔符
+		// Add separator between initialization phase and stable phase
 		if len(rswrrShuffleResult) > maxWeight-minWeight {
 			phase1 := rswrrShuffleResult[:maxWeight-minWeight]
 			phase2 := rswrrShuffleResult[maxWeight-minWeight:]
-			fmt.Printf("调度序列: %s | %s\n", strings.Join(phase1, " -> "), strings.Join(phase2, " -> "))
+			fmt.Printf("Scheduling sequence: %s | %s\n", strings.Join(phase1, " -> "), strings.Join(phase2, " -> "))
 		} else {
-			fmt.Printf("调度序列: %s\n", strings.Join(rswrrShuffleResult, " -> "))
+			fmt.Printf("Scheduling sequence: %s\n", strings.Join(rswrrShuffleResult, " -> "))
 		}
 		fmt.Println()
 	}
 
-	// 测试基于SWRR的VNSWRR算法
+	// Test VNSWRR algorithm based on SWRR
 	if runVNSWRRSWRR {
-		fmt.Println("4. VNSWRR算法 (基于SWRR):")
+		fmt.Println("4. VNSWRR Algorithm (based on SWRR):")
 		vnswrrSWRRPeers := clonePeers(peers)
 		vnswrrSWRRAlg = vnswrr.New(vnswrrSWRRPeers)
 		vnswrrSWRRResult := vnswrrSWRRAlg.RunSchedule(vnswrrTestRounds)
-		fmt.Printf("调度序列: %s\n", strings.Join(vnswrrSWRRResult, " -> "))
+		fmt.Printf("Scheduling sequence: %s\n", strings.Join(vnswrrSWRRResult, " -> "))
 		fmt.Println()
 	}
 
-	// 测试基于RSWRR的VNSWRR算法 (VNRSWRR)
+	// Test VNSWRR algorithm based on RSWRR (VNRSWRR)
 	if runVNRSWRR {
-		fmt.Println("5. VNRSWRR算法 (基于乱序RSWRR):")
+		fmt.Println("5. VNRSWRR Algorithm (based on shuffled RSWRR):")
 		vnswrrRSWRRPeers := clonePeers(peers)
 		vnswrrRSWRRAlg = vnswrr.NewVNRSWRR(vnswrrRSWRRPeers)
 		vnswrrRSWRRResult := vnswrrRSWRRAlg.RunSchedule(vnswrrRswrrTestRounds)
-		// 在初始化阶段和稳定阶段之间添加分隔符
+		// Add separator between initialization phase and stable phase
 		if len(vnswrrRSWRRResult) > maxWeight-minWeight {
 			phase1 := vnswrrRSWRRResult[:maxWeight-minWeight]
 			phase2 := vnswrrRSWRRResult[maxWeight-minWeight:]
-			fmt.Printf("调度序列: %s | %s\n", strings.Join(phase1, " -> "), strings.Join(phase2, " -> "))
+			fmt.Printf("Scheduling sequence: %s | %s\n", strings.Join(phase1, " -> "), strings.Join(phase2, " -> "))
 		} else {
-			fmt.Printf("调度序列: %s\n", strings.Join(vnswrrRSWRRResult, " -> "))
+			fmt.Printf("Scheduling sequence: %s\n", strings.Join(vnswrrRSWRRResult, " -> "))
 		}
 		fmt.Println()
 	}

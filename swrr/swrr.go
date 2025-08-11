@@ -6,14 +6,14 @@ import (
 	"wrr/peer"
 )
 
-// SWRR 实现Nginx的平滑加权轮询算法
+// SWRR implements Nginx's smooth weighted round-robin algorithm
 type SWRR struct {
 	Peers []*peer.Peer
 }
 
-// New 创建一个新的SWRR实例
+// New creates a new SWRR instance
 func New(peers []*peer.Peer) *SWRR {
-	// 初始化effective_weight为weight
+	// Initialize effective_weight to weight
 	for _, peer := range peers {
 		peer.EffectiveWeight = peer.Weight
 	}
@@ -22,7 +22,7 @@ func New(peers []*peer.Peer) *SWRR {
 	}
 }
 
-// Select 选择下一个Peer
+// Select selects the next Peer
 func (s *SWRR) Select() *peer.Peer {
 	var best *peer.Peer
 	total := 0
@@ -32,12 +32,12 @@ func (s *SWRR) Select() *peer.Peer {
 			continue
 		}
 
-		// 检查max_fails和fail_timeout
+		// Check max_fails and fail_timeout
 		if peer.MaxFails > 0 && peer.Fails >= peer.MaxFails && 0-peer.Checked <= peer.FailTimeout {
 			continue
 		}
 
-		// 检查max_conns
+		// Check max_conns
 		if peer.MaxConns > 0 && peer.Conns >= peer.MaxConns {
 			continue
 		}
@@ -61,7 +61,7 @@ func (s *SWRR) Select() *peer.Peer {
 	return best
 }
 
-// RunSchedule 运行指定轮次的调度
+// RunSchedule runs scheduling for specified rounds
 func (s *SWRR) RunSchedule(rounds int) []string {
 	result := make([]string, rounds)
 	for i := range rounds {
@@ -75,7 +75,7 @@ func (s *SWRR) RunSchedule(rounds int) []string {
 	return result
 }
 
-// String 返回当前状态的字符串表示
+// String returns a string representation of the current state
 func (s *SWRR) String() string {
 	var builder strings.Builder
 	for _, peer := range s.Peers {

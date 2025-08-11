@@ -1,6 +1,6 @@
 package peer
 
-// Peer 表示一个服务器节点
+// Peer represents a server node
 type Peer struct {
 	Name            string
 	Weight          int
@@ -15,7 +15,7 @@ type Peer struct {
 	Checked         int
 }
 
-// NewPeer 创建一个新的Peer实例
+// NewPeer creates a new Peer instance
 func NewPeer(name string, weight int) *Peer {
 	return &Peer{
 		Name:   name,
@@ -23,7 +23,7 @@ func NewPeer(name string, weight int) *Peer {
 	}
 }
 
-// Reset 重置Peer的状态
+// Reset resets the Peer's state
 func (p *Peer) Reset() {
 	p.EffectiveWeight = p.Weight
 	p.CurrentWeight = 0

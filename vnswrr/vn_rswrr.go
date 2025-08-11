@@ -7,20 +7,20 @@ import (
 	"wrr/rswrr"
 )
 
-// VNRSWRR 实现基于乱序RSWRR的虚拟节点平滑加权轮询算法
+// VNRSWRR implements virtual node smooth weighted round-robin algorithm based on shuffled RSWRR
 type VNRSWRR struct {
 	Peers             []*peer.Peer
 	Sequence          []*peer.Peer
-	StableSequence    []*peer.Peer // 稳定阶段的序列
+	StableSequence    []*peer.Peer // Sequence for stable phase
 	Index             int
 	SeqNeedUpdate     bool
 	rswrrAlg          *rswrr.RSWRR
-	initializingPhase bool // 是否处于初始化阶段
+	initializingPhase bool // Whether in initialization phase
 }
 
-// NewVNRSWRR 创建一个新的VNRSWRR实例，基于乱序RSWRR算法
+// NewVNRSWRR creates a new VNRSWRR instance based on shuffled RSWRR algorithm
 func NewVNRSWRR(peers []*peer.Peer) *VNRSWRR {
-	// 使用乱序算法创建RSWRR实例
+	// Create RSWRR instance using shuffle algorithm
 	rswrrAlg := rswrr.New(peers, rswrr.RandomSequenceAlgorithm)
 
 	vn := &VNRSWRR{
@@ -33,22 +33,22 @@ func NewVNRSWRR(peers []*peer.Peer) *VNRSWRR {
 		initializingPhase: true,
 	}
 
-	// 构建初始序列
+	// Build initial sequence
 	vn.buildSequence()
 
 	return vn
 }
 
-// buildSequence 使用RSWRR算法构建调度序列
+// buildSequence builds scheduling sequence using RSWRR algorithm
 func (vn *VNRSWRR) buildSequence() {
 	totalWeight, maxWeight, minWeight := calculateWeight(vn.Peers)
 
-	// 清空现有序列
+	// Clear current sequence
 	vn.Sequence = make([]*peer.Peer, 0, maxWeight-minWeight)
 	vn.StableSequence = make([]*peer.Peer, 0, totalWeight)
 
-	// 权重未稳定阶段：构建增长阶段的序列
-	// 通过调用RSWRR的Select方法totalWeight次来构建序列
+	// Unstable weight phase: build sequence for growth phase
+	// Build sequence by calling RSWRR's Select method totalWeight times
 	for i := 0; i < maxWeight-minWeight; i++ {
 		selectedPeer := vn.rswrrAlg.SelectRandomSequence()
 		if selectedPeer != nil {
@@ -59,8 +59,8 @@ func (vn *VNRSWRR) buildSequence() {
 		vn.initializingPhase = false
 	}
 
-	// 权重稳定阶段：只构建稳定阶段的序列
-	// 通过调用RSWRR的Select方法totalWeight次来构建序列
+	// Stable weight phase: only build sequence for stable phase
+	// Build sequence by calling RSWRR's Select method totalWeight times
 	for range totalWeight {
 		selectedPeer := vn.rswrrAlg.SelectRandomSequence()
 		if selectedPeer != nil {
@@ -72,14 +72,14 @@ func (vn *VNRSWRR) buildSequence() {
 	vn.SeqNeedUpdate = false
 }
 
-// Select 选择下一个Peer
+// Select selects the next Peer
 func (vn *VNRSWRR) Select() *peer.Peer {
-	// 如果序列需要更新，则重新构建
+	// If sequence needs to be updated, rebuild it
 	if vn.SeqNeedUpdate {
 		vn.buildSequence()
 	}
 
-	// 根据阶段选择合适的序列
+	// Select appropriate sequence based on phase
 	var sequence []*peer.Peer
 	if vn.initializingPhase && len(vn.Sequence) > 0 {
 		sequence = vn.Sequence
@@ -94,9 +94,9 @@ func (vn *VNRSWRR) Select() *peer.Peer {
 	selectedPeer := sequence[vn.Index]
 	vn.Index++
 
-	// 一轮完成
+	// One round completed
 	if vn.Index >= len(sequence) {
-		// 检查是否进入稳定阶段
+		// Check if entering stable phase
 		if vn.initializingPhase {
 			vn.initializingPhase = false
 
@@ -110,7 +110,7 @@ func (vn *VNRSWRR) Select() *peer.Peer {
 	return selectedPeer
 }
 
-// RunSchedule 运行指定轮次的调度
+// RunSchedule runs scheduling for specified rounds
 func (vn *VNRSWRR) RunSchedule(rounds int) []string {
 	result := make([]string, rounds)
 	for i := range rounds {
@@ -124,7 +124,7 @@ func (vn *VNRSWRR) RunSchedule(rounds int) []string {
 	return result
 }
 
-// String 返回当前状态的字符串表示
+// String returns a string representation of the current state
 func (vn *VNRSWRR) String() string {
 	var builder strings.Builder
 	for _, peer := range vn.Peers {
@@ -133,7 +133,7 @@ func (vn *VNRSWRR) String() string {
 	return builder.String()
 }
 
-// calculateWeight 计算所有服务器节点的权重和最大权重和最小权重
+// calculateWeight calculates the total weight, maximum weight and minimum weight of all server nodes
 func calculateWeight(peers []*peer.Peer) (int, int, int) {
 	total := 0
 	max := 0

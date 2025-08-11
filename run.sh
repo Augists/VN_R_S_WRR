@@ -1,33 +1,33 @@
 #!/bin/bash
 
-# 运行所有算法（默认）
-# go run examples/main.go -config conf/config.json
+# Run all algorithms (default)
+go run examples/main.go -config conf/config.json
 
-# 仅运行SWRR算法
+# Run SWRR algorithm only
 # go run examples/main.go -config conf/config.json -algorithms swrr
 
-# 仅运行基于随机阈值的RSWRR算法
+# Run RSWRR algorithm based on random threshold only
 # go run examples/main.go -config conf/config.json -algorithms rswrr-threshold
 
-# 仅运行基于随机顺序的RSWRR算法
+# Run RSWRR algorithm based on random sequence only
 # go run examples/main.go -config conf/config.json -algorithms rswrr-shuffle
 
-# 运行所有RSWRR算法
+# Run all RSWRR algorithms
 # go run examples/main.go -config conf/config.json -algorithms rswrr-all
 
-# 仅运行基于SWRR的VNSWRR算法
+# Run VNSWRR algorithm based on SWRR only
 # go run examples/main.go -config conf/config.json -algorithms vnswrr-swrr
 
-# 仅运行基于RSWRR的VNSWRR算法
+# Run VNSWRR algorithm based on RSWRR only
 # go run examples/main.go -config conf/config.json -algorithms vnswrr-rswrr
 
-# 运行所有基于SWRR的算法
+# Run all SWRR-based algorithms
 # go run examples/main.go -config conf/config.json -algorithms swrr-like
 
-# 运行所有基于RSWRR的算法
-go run examples/main.go -config conf/config.json -algorithms rswrr-like
+# Run all RSWRR-based algorithms
+# go run examples/main.go -config conf/config.json -algorithms rswrr-like
 
-# 使用不同的配置文件运行
+# Run with different configuration files
 # go run examples/main.go -config conf/equal_weights.json -algorithms swrr-like
 # go run examples/main.go -config conf/many_servers.json -algorithms swrr-like
 # go run examples/main.go -config conf/high_weight_diff.json -algorithms swrr-like

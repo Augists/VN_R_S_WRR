@@ -7,7 +7,7 @@ import (
 	"wrr/swrr"
 )
 
-// VNSWRR 实现虚拟节点平滑加权轮询算法
+// VNSWRR implements virtual node smooth weighted round-robin algorithm
 type VNSWRR struct {
 	Peers         []*peer.Peer
 	Sequence      []*peer.Peer
@@ -16,9 +16,9 @@ type VNSWRR struct {
 	swrrAlg       *swrr.SWRR
 }
 
-// New 创建一个新的VNSWRR实例，基于SWRR算法
+// New creates a new VNSWRR instance based on SWRR algorithm
 func New(peers []*peer.Peer) *VNSWRR {
-	// 创建SWRR算法实例
+	// Create SWRR algorithm instance
 	swrrAlg := swrr.New(peers)
 
 	vn := &VNSWRR{
@@ -29,29 +29,29 @@ func New(peers []*peer.Peer) *VNSWRR {
 		swrrAlg:       swrrAlg,
 	}
 
-	// 初始化effective_weight为weight
+	// Initialize effective_weight to weight
 	for _, peer := range peers {
 		peer.EffectiveWeight = peer.Weight
 	}
 
-	// 构建初始序列
+	// Build initial sequence
 	vn.buildSequence()
 
 	return vn
 }
 
-// buildSequence 使用SWRR算法构建调度序列
+// buildSequence builds scheduling sequence using SWRR algorithm
 func (vn *VNSWRR) buildSequence() {
-	// 清空现有序列
+	// Clear current sequence
 	vn.Sequence = make([]*peer.Peer, 0)
 
-	// 使用SWRR算法生成一轮调度序列
+	// Use SWRR algorithm to generate a round of scheduling sequence
 	totalWeight := 0
 	for _, peer := range vn.Peers {
 		totalWeight += peer.EffectiveWeight
 	}
 
-	// 通过调用SWRR的Select方法totalWeight次来构建序列
+	// Build sequence by calling SWRR's Select method totalWeight times
 	for range totalWeight {
 		selectedPeer := vn.swrrAlg.Select()
 		if selectedPeer != nil {
@@ -63,9 +63,9 @@ func (vn *VNSWRR) buildSequence() {
 	vn.SeqNeedUpdate = false
 }
 
-// Select 选择下一个Peer
+// Select selects the next Peer
 func (vn *VNSWRR) Select() *peer.Peer {
-	// 如果序列需要更新，则重新构建
+	// If sequence needs to be updated, rebuild it
 	if vn.SeqNeedUpdate {
 		vn.buildSequence()
 	}
@@ -80,7 +80,7 @@ func (vn *VNSWRR) Select() *peer.Peer {
 	return selectedPeer
 }
 
-// RunSchedule 运行指定轮次的调度
+// RunSchedule runs scheduling for specified rounds
 func (vn *VNSWRR) RunSchedule(rounds int) []string {
 	result := make([]string, rounds)
 	for i := range rounds {
@@ -94,7 +94,7 @@ func (vn *VNSWRR) RunSchedule(rounds int) []string {
 	return result
 }
 
-// String 返回当前状态的字符串表示
+// String returns a string representation of the current state
 func (vn *VNSWRR) String() string {
 	var builder strings.Builder
 	for _, peer := range vn.Peers {

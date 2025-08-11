@@ -1,0 +1,18 @@
+Testing environment: Load server nodes from conf/config.json
+Total weight: 9, Max weight: 4, Min weight: 2
+Running algorithms: all
+
+1. SWRR Algorithm (Nginx standard implementation):
+Scheduling sequence: C -> B -> A -> C -> B -> C -> A -> B -> C
+
+2. RSWRR Algorithm (based on random threshold):
+Scheduling sequence: A -> B | C -> C -> B -> A -> C -> B -> C -> A -> B -> C -> C -> B -> A -> C -> B -> C -> A -> B
+
+3. RSWRR Algorithm (based on random sequence):
+Scheduling sequence: A -> B | C -> C -> B -> A -> C -> B -> C -> A -> B
+
+4. VNSWRR Algorithm (based on SWRR):
+Scheduling sequence: C -> B -> A -> C -> B -> C -> A -> B -> C
+
+5. VNRSWRR Algorithm (based on shuffled RSWRR):
+Scheduling sequence: A -> C | B -> C -> B -> A -> C -> B -> C -> A -> C

@@ -8,34 +8,34 @@ import (
 	"wrr/peer"
 )
 
-// RSWRR RSWRR算法结构
+// RSWRR RSWRR algorithm structure
 type RSWRR struct {
 	Peers  []*peer.Peer
 	Random *rand.Rand
 }
 
-// SelectAlgorithm 选择算法类型
+// SelectAlgorithm selection algorithm type
 type SelectAlgorithm int
 
 const (
-	// RandomThresholdAlgorithm 基于随机阈值的算法
+	// RandomThresholdAlgorithm algorithm based on random threshold
 	RandomThresholdAlgorithm SelectAlgorithm = iota
-	// RandomSequenceAlgorithm 基于随机顺序的算法
+	// RandomSequenceAlgorithm algorithm based on random sequence
 	RandomSequenceAlgorithm
 )
 
 var THRESHOLD = 0.5
 
-// New 创建一个新的RSWRR实例
+// New creates a new RSWRR instance
 func New(peers []*peer.Peer, algorithm SelectAlgorithm) *RSWRR {
 	minWeight := calMinWeight(peers)
 
-	// 初始化effective_weight为min_weight
+	// Initialize effective_weight to min_weight
 	for _, peer := range peers {
 		peer.EffectiveWeight = minWeight
 	}
 
-	// 使用当前时间作为随机种子
+	// Use current time as random seed
 	source := rand.NewSource(time.Now().UnixNano())
 	random := rand.New(source)
 
@@ -44,7 +44,7 @@ func New(peers []*peer.Peer, algorithm SelectAlgorithm) *RSWRR {
 		Random: random,
 	}
 
-	// 如果是随机顺序算法，在初始化时打乱一次顺序
+	// If it is a random sequence algorithm, shuffle the order once during initialization
 	if algorithm == RandomSequenceAlgorithm {
 		rswrr.shufflePeers()
 	}
@@ -52,7 +52,7 @@ func New(peers []*peer.Peer, algorithm SelectAlgorithm) *RSWRR {
 	return rswrr
 }
 
-// SelectRandomThreshold 基于随机阈值的选择算法
+// SelectRandomThreshold selection algorithm based on random threshold
 func (r *RSWRR) SelectRandomThreshold() *peer.Peer {
 	var best *peer.Peer
 	total := 0
@@ -62,12 +62,12 @@ func (r *RSWRR) SelectRandomThreshold() *peer.Peer {
 			continue
 		}
 
-		// 检查max_fails和fail_timeout
+		// Check max_fails and fail_timeout
 		if peer.MaxFails > 0 && peer.Fails >= peer.MaxFails && 0-peer.Checked <= peer.FailTimeout {
 			continue
 		}
 
-		// 检查max_conns
+		// Check max_conns
 		if peer.MaxConns > 0 && peer.Conns >= peer.MaxConns {
 			continue
 		}
@@ -79,7 +79,7 @@ func (r *RSWRR) SelectRandomThreshold() *peer.Peer {
 			peer.EffectiveWeight++
 		}
 
-		// 在权重相等时引入随机性
+		// Introduce randomness when weights are equal
 		if best == nil || peer.CurrentWeight > best.CurrentWeight ||
 			(peer.CurrentWeight == best.CurrentWeight && r.Random.Float64() > THRESHOLD) {
 			best = peer
@@ -101,9 +101,9 @@ func (r *RSWRR) shufflePeers() {
 	}
 }
 
-// SelectRandomSequence 基于随机顺序的选择算法
+// SelectRandomSequence selection algorithm based on random sequence
 func (r *RSWRR) SelectRandomSequence() *peer.Peer {
-	// 注意：这里不再每次选择前打乱顺序，而是在初始化时打乱一次
+	// Note: No longer shuffle before each selection, but shuffle once during initialization
 
 	var best *peer.Peer
 	total := 0
@@ -113,12 +113,12 @@ func (r *RSWRR) SelectRandomSequence() *peer.Peer {
 			continue
 		}
 
-		// 检查max_fails和fail_timeout
+		// Check max_fails and fail_timeout
 		if peer.MaxFails > 0 && peer.Fails >= peer.MaxFails && 0-peer.Checked <= peer.FailTimeout {
 			continue
 		}
 
-		// 检查max_conns
+		// Check max_conns
 		if peer.MaxConns > 0 && peer.Conns >= peer.MaxConns {
 			continue
 		}
@@ -142,7 +142,7 @@ func (r *RSWRR) SelectRandomSequence() *peer.Peer {
 	return best
 }
 
-// RunSchedule 运行指定轮次的调度
+// RunSchedule runs scheduling for specified rounds
 func (r *RSWRR) RunSchedule(rounds int, algorithm SelectAlgorithm) []string {
 	result := make([]string, rounds)
 	for i := range rounds {
@@ -164,7 +164,7 @@ func (r *RSWRR) RunSchedule(rounds int, algorithm SelectAlgorithm) []string {
 	return result
 }
 
-// String 返回当前状态的字符串表示
+// String returns a string representation of the current state
 func (r *RSWRR) String() string {
 	var builder strings.Builder
 	for _, peer := range r.Peers {

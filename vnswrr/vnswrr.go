@@ -75,7 +75,7 @@ func (vn *VNSWRR) Select() *peer.Peer {
 	}
 
 	selectedPeer := vn.Sequence[vn.Index]
-	vn.Index++
+	vn.Index = (vn.Index + 1) % len(vn.Sequence)
 
 	return selectedPeer
 }
